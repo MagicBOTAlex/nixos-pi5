@@ -27,6 +27,7 @@ modules/wifi.nix             wifi: wpa_supplicant, secrets from /etc/botpi-secre
 modules/wg-countr.nix        wg-countr: WireGuard to botserver, botpi = 198.222.0.2
 modules/ups-hat-e.nix        ups-hat-e: Waveshare UPS HAT (E) monitor + low-battery shutdown
 modules/fan.nix              fan: quiet Active Cooler curve
+modules/camera.nix           camera: C920 on http://botpi.local:8080 (µStreamer, MJPEG 1080p30)
 modules/sd-image.nix         sd-image: SD image layout
 modules/hosts/botpi.nix      the Pi (+ packages.sdImage)
 modules/hosts/botpi-vm.nix   aarch64 QEMU test VM, vm-test feature (+ packages.vm)

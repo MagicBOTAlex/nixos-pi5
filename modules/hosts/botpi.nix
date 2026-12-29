@@ -22,6 +22,7 @@
             self.modules.nixos.wg-countr
             self.modules.nixos.ups-hat-e
             self.modules.nixos.fan
+            self.modules.nixos.camera
           ];
 
           # Raspberry Pi OS's brcmfmac options for the onboard Wi-Fi
