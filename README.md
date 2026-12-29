@@ -15,16 +15,28 @@ never on the Pi.
 - flakes on, wheel is a trusted nix user, weekly GC of generations > 14 days
 - generational Pi bootloader (`kernel`), rootfs grows to fill the card on first boot
 
+Dendritic layout ([mightyiam/dendritic](https://github.com/mightyiam/dendritic)):
+`flake.nix` only wires inputs and imports every file in `modules/` (import-tree).
+Each feature file registers `flake.modules.nixos.<name>`; the files in
+`modules/hosts/` assemble features into systems.
+
 ```
-flake.nix             inputs + outputs (botpi, botpi-vm, sdImage, vm)
-hosts/botpi.nix       the Pi: board modules + sd-image + common + wifi
-hosts/botpi-vm.nix    aarch64 QEMU test VM (common + wifi, hwsim Wi-Fi test)
-modules/common.nix    user, SSH, avahi, networking, nix settings
-modules/wifi.nix      wpa_supplicant, secrets from /etc/botpi-secrets/wifi.env
-modules/sd-image.nix  SD image layout
-deploy.sh             rebuild here, activate on the Pi
-flash-on-botsnap.sh   write the image to the card in botsnap's reader
+flake.nix                    inputs, flake-parts + import-tree
+modules/common.nix           common: user, SSH, avahi, networking, nix settings
+modules/wifi.nix             wifi: wpa_supplicant, secrets from /etc/botpi-secrets/wifi.env
+modules/wg-countr.nix        wg-countr: WireGuard to botserver, botpi = 198.222.0.2
+modules/ups-hat-e.nix        ups-hat-e: Waveshare UPS HAT (E) monitor + low-battery shutdown
+modules/fan.nix              fan: quiet Active Cooler curve
+modules/sd-image.nix         sd-image: SD image layout
+modules/hosts/botpi.nix      the Pi (+ packages.sdImage)
+modules/hosts/botpi-vm.nix   aarch64 QEMU test VM, vm-test feature (+ packages.vm)
+deploy.sh                    rebuild here, activate on the Pi
+flash-on-botsnap.sh          write the image to the card in botsnap's reader
 ```
+
+Adding a feature: new `modules/<name>.nix` with `flake.modules.nixos.<name> = ...;`
+(and `git add` it: flakes only see tracked files), then list it in
+`modules/hosts/botpi.nix`.
 
 ## Wi-Fi secrets
 
