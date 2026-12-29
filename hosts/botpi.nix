@@ -7,6 +7,9 @@
     ../modules/sd-image.nix
     ../modules/common.nix
     ../modules/wifi.nix
+    ../modules/wg-countr.nix
+    ../modules/ups-hat-e.nix
+    ../modules/fan.nix
   ];
 
   # Raspberry Pi OS's brcmfmac options for the onboard Wi-Fi
