@@ -1,0 +1,73 @@
+# nixos-pi5 — botpi
+
+Minimal NixOS for a Raspberry Pi 5, always built on the desktop (x86_64,
+aarch64 via binfmt, Pi kernel/firmware from the
+[nixos-raspberrypi](https://github.com/nvmd/nixos-raspberrypi) binary cache),
+never on the Pi.
+
+- hostname `botpi`, mDNS `botpi.local`
+- user `botpi`: SSH keys of the desktop and botsnap, passwordless sudo,
+  console password `botpi` (SSH is key-only; change it with `passwd`)
+- Wi-Fi `boostiest booster_5G` (preferred) / `boostiest booster`, DHCP on
+  ethernet and Wi-Fi (systemd-networkd)
+- flakes on, wheel is a trusted nix user, weekly GC of generations > 14 days
+- generational Pi bootloader (`kernel`), rootfs grows to fill the card on first boot
+
+```
+flake.nix             inputs + outputs (botpi, botpi-vm, sdImage, vm)
+hosts/botpi.nix       the Pi: board modules + sd-image + common + wifi
+hosts/botpi-vm.nix    aarch64 QEMU test VM (common + wifi, hwsim Wi-Fi test)
+modules/common.nix    user, SSH, avahi, networking, nix settings
+modules/wifi.nix      wpa_supplicant, secrets from /etc/botpi-secrets/wifi.env
+modules/sd-image.nix  SD image layout
+deploy.sh             rebuild here, activate on the Pi
+flash-on-botsnap.sh   write the image to the card in botsnap's reader
+```
+
+## Wi-Fi secrets
+
+The passphrases are not in git or the nix store. They live on the Pi in
+`/etc/botpi-secrets/wifi.env`:
+
+```
+psk_5g=<passphrase of "boostiest booster_5G">
+psk_24=<passphrase of "boostiest booster">
+```
+
+`flash-on-botsnap.sh` writes it onto a fresh card from botsnap's NetworkManager
+profiles. A tmpfiles rule makes it `root:wpa_supplicant 0640` at boot (the
+hardened wpa_supplicant runs as its own user). Adding a network: add it to
+`modules/wifi.nix` with `pskRaw = "ext:<var>"` and append `<var>=...` to the
+file on the Pi.
+
+## Build a fresh SD image and flash it
+
+```sh
+nix build --accept-flake-config --out-link result-sd .#sdImage
+./flash-on-botsnap.sh      # ERASES the card in botsnap's USB SD reader
+```
+
+## Rebuild the running Pi
+
+```sh
+./deploy.sh                # build here, switch on botpi.local
+./deploy.sh boot           # or: activate on next boot
+BOTPI_HOST=botpi@192.168.50.x ./deploy.sh   # if mDNS is not resolving
+```
+
+Update inputs with `nix flake update`, then deploy.
+
+## Test in a VM first
+
+```sh
+nix build --out-link result-vm .#vm
+./result-vm/bin/run-botpi-vm-vm      # serial console in this terminal, Ctrl-A X quits
+ssh -p 2222 botpi@localhost          # from another terminal
+```
+
+Generic aarch64 kernel under TCG emulation, so no Pi hardware; it checks the
+userland, SSH, users and the Wi-Fi config. Wi-Fi test: as root put
+`psk_5g=test-passphrase-123` into `/etc/botpi-secrets/wifi.env` (0600), reboot,
+then `wpa_cli -i wlan0 status` shows `wpa_state=COMPLETED` against the VM's own
+virtual access point. The VM disk is `botpi-vm.qcow2` in the current directory;
+delete it to start clean.
