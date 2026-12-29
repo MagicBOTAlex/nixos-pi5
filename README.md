@@ -5,7 +5,9 @@ aarch64 via binfmt, Pi kernel/firmware from the
 [nixos-raspberrypi](https://github.com/nvmd/nixos-raspberrypi) binary cache),
 never on the Pi.
 
-- hostname `botpi`, mDNS `botpi.local`
+- hostname `botpi`, mDNS `botpi.local` (the desktop's NSS has no mDNS:
+  `avahi-resolve -4 -n botpi.local`; deploy.sh does this itself)
+- Wi-Fi interface on the Pi is `wld0` (`iw dev wld0 link`), ethernet `end0`
 - user `botpi`: SSH keys of the desktop and botsnap, passwordless sudo,
   console password `botpi` (SSH is key-only; change it with `passwd`)
 - Wi-Fi `boostiest booster_5G` (preferred) / `boostiest booster`, DHCP on
@@ -68,6 +70,6 @@ ssh -p 2222 botpi@localhost          # from another terminal
 Generic aarch64 kernel under TCG emulation, so no Pi hardware; it checks the
 userland, SSH, users and the Wi-Fi config. Wi-Fi test: as root put
 `psk_5g=test-passphrase-123` into `/etc/botpi-secrets/wifi.env` (0600), reboot,
-then `wpa_cli -i wlan0 status` shows `wpa_state=COMPLETED` against the VM's own
-virtual access point. The VM disk is `botpi-vm.qcow2` in the current directory;
+then `iw dev wlan0 link` shows it connected to the VM's own virtual access
+point (`journalctl -u wpa_supplicant-wlan0` has `CTRL-EVENT-CONNECTED`). The VM disk is `botpi-vm.qcow2` in the current directory;
 delete it to start clean.

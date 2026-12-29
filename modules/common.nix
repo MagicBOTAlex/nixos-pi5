@@ -60,7 +60,7 @@ in
     git
     vim
     htop
-    iw # Wi-Fi debugging: iw dev wlan0 link
+    iw # Wi-Fi debugging: iw dev wld0 link
   ];
 
   documentation.enable = false;
