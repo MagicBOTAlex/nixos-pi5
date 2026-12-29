@@ -11,6 +11,9 @@ snap=${SNAP_HOST:-botsnap}
 # the USB SD reader on botsnap, by id so a renamed /dev/sdX cannot be hit
 dev=/dev/disk/by-id/usb-Generic-_SD_MMC_MS_PRO_20121112761000000-0:0
 ssh_() { ssh -o BatchMode=yes "$snap" "$@"; }
+# GNU coreutils on botsnap (its PATH has toybox dd/head)
+cu=$(ssh_ "nix build --no-link --print-out-paths nixpkgs#coreutils 2>/dev/null | tail -1")/bin
+ssh_ "$cu/dd --version | grep -q GNU" || { echo "no GNU dd on $snap ($cu)" >&2; exit 1; }
 
 [ -f "$img" ] || { echo "no image: $img" >&2; exit 1; }
 size=$(stat -Lc %s "$img")
@@ -24,17 +27,17 @@ name=\${real#/dev/}
 [ -b "\$real" ] || { echo "reader not found: $dev" >&2; exit 1; }
 [ "\$(cat /sys/block/\$name/removable)" = 1 ] || { echo "\$real is not removable" >&2; exit 1; }
 [ "\$(lsblk -dno TRAN "\$real")" = usb ] || { echo "\$real is not USB" >&2; exit 1; }
-[ \$(blockdev --getsize64 "\$real") -ge $size ] || { echo "card smaller than image" >&2; exit 1; }
+[ "\$(( \$(cat /sys/block/\$name/size) * 512 ))" -ge $size ] || { echo "card smaller than image" >&2; exit 1; }
 lsblk -o NAME,SIZE,MODEL,FSTYPE,LABEL "\$real"
 for p in \$(lsblk -lno PATH "\$real"); do sudo umount "\$p" 2>/dev/null || true; done
 EOF
 
 echo "writing..."
-zstd -T0 -3 -c "$img" | ssh_ "zstd -dc | sudo dd of='$dev' bs=4M iflag=fullblock oflag=direct conv=fsync status=progress"
+zstd -T0 -3 -c "$img" | ssh_ "zstd -dc | sudo $cu/dd of='$dev' bs=4M iflag=fullblock oflag=direct conv=fsync status=progress"
 
 echo "verifying..."
 want=$(sha256sum "$img" | cut -d' ' -f1)
-got=$(ssh_ "sudo head -c $size '$dev' | sha256sum | cut -d' ' -f1")
+got=$(ssh_ "sudo $cu/head -c $size '$dev' | $cu/sha256sum | cut -d' ' -f1")
 [ "$want" = "$got" ] || { echo "VERIFY FAILED: $want != $got" >&2; exit 1; }
 echo "verified: $want"
 
