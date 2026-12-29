@@ -1,4 +1,5 @@
-# USB camera (Logitech C920) on the LAN with µStreamer.
+# USB camera (Logitech C920) on the LAN with µStreamer, on demand: the camera
+# is only on while someone is watching (socket activation, see below).
 #
 # The C920 encodes MJPEG itself, so µStreamer passes its frames through
 # (--encoder=HW) instead of re-encoding: 1920x1080 at 30 fps with almost no
@@ -10,21 +11,29 @@
 # No authentication: anyone on the LAN or wg-countr can watch.
 { ... }:
 {
-  flake.modules.nixos.camera = { pkgs, ... }: {
+  flake.modules.nixos.camera = { lib, pkgs, ... }: {
     # v4l2-ctl: camera controls (exposure, focus, white balance)
     environment.systemPackages = [ pkgs.v4l-utils ];
 
     services.ustreamer = {
       enable = true;
+      # Socket activation: µStreamer (and the camera, and its light) only runs
+      # while someone is watching. The first request starts it (~1-2 s); it
+      # exits 30 s after the last client/request (the module's default is 300).
+      autoStart = false;
       device = "/dev/video0";
       listenAddress = "0.0.0.0:8080";
-      extraArgs = [
-        "--format=MJPEG"
-        "--encoder=HW"
-        "--resolution=1920x1080"
-        "--desired-fps=30"
-        # keep serving (a "no signal" frame) while the camera is unplugged
-        "--persistent"
+      extraArgs = lib.mkMerge [
+        [
+          "--format=MJPEG"
+          "--encoder=HW"
+          "--resolution=1920x1080"
+          "--desired-fps=30"
+          # keep serving (a "no signal" frame) while the camera is unplugged
+          "--persistent"
+        ]
+        # after the module's --exit-on-no-clients=300, so this one wins
+        (lib.mkAfter [ "--exit-on-no-clients=30" ])
       ];
     };
     networking.firewall.allowedTCPPorts = [ 8080 ];
